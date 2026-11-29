@@ -1,10 +1,10 @@
 # Install git-crux from the latest GitHub release into
 # $env:LOCALAPPDATA\git-crux (override with $env:PREFIX). Windows amd64 only.
 #
-#   irm https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.ps1 | iex
-#
-# Or from a release asset:
 #   irm https://github.com/jonhadfield/git-crux/releases/latest/download/install.ps1 | iex
+#
+# Tip-of-tree:
+#   irm https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.ps1 | iex
 #
 # Optional env:
 #   PREFIX            install directory (default: $env:LOCALAPPDATA\git-crux)

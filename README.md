@@ -62,23 +62,26 @@ Double-clicking the `.pkg` works too.
 Or, on Linux (amd64 or arm64):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.sh | sh
+curl -fsSL https://github.com/jonhadfield/git-crux/releases/latest/download/install.sh | sh
 ```
 
 That downloads the matching release tarball, checks its sha256 against
 `checksums.txt`, and installs `git-crux` to `/usr/local/bin` (override with
-`PREFIX=...`). Pin a release with `GIT_CRUX_VERSION=1.5.5`.
+`PREFIX=...`). Pin a release with `GIT_CRUX_VERSION=1.5.5`. For tip-of-tree,
+swap the URL for
+`https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.sh`.
 
 Or, on Windows (amd64):
 
 ```powershell
-irm https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.ps1 | iex
+irm https://github.com/jonhadfield/git-crux/releases/latest/download/install.ps1 | iex
 ```
 
 That downloads the release zip, checks its sha256 against `checksums.txt`, and
 installs `git-crux.exe` to `%LOCALAPPDATA%\git-crux` (override with `$env:PREFIX`).
 Pin a release with `$env:GIT_CRUX_VERSION='1.5.5'`. Add that directory to your
-`PATH` if `git crux` is not found.
+`PATH` if `git crux` is not found. For tip-of-tree, use
+`https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.ps1`.
 
 Or with Go 1.22 or later:
 

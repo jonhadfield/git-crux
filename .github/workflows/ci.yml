@@ -28,6 +28,20 @@ jobs:
       - name: Check install.sh
         run: sh -n install.sh
 
+      - name: Check install.ps1
+        shell: pwsh
+        run: |
+          $errs = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'install.ps1'),
+            [ref]$null,
+            [ref]$errs
+          )
+          if ($errs) {
+            $errs | ForEach-Object { $_.ToString() }
+            exit 1
+          }
+
       - name: Vet
         run: go vet ./...
 

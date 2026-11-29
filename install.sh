@@ -3,6 +3,9 @@
 # /usr/local/bin). Linux amd64 and arm64 only — on macOS use the signed .pkg
 # or Homebrew instead (see README).
 #
+#   curl -fsSL https://github.com/jonhadfield/git-crux/releases/latest/download/install.sh | sh
+#
+# Tip-of-tree:
 #   curl -fsSL https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.sh | sh
 #
 # Optional env:
