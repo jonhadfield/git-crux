@@ -36,3 +36,8 @@ jobs:
 
       - name: Build
         run: go build -o git-crux .
+
+      - name: Cross-compile Windows
+        run: |
+          GOOS=windows GOARCH=amd64 go build -o git-crux.exe .
+          GOOS=windows GOARCH=amd64 go test -c -o git-crux.test.exe .

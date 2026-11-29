@@ -72,12 +72,13 @@ That downloads the matching release tarball, checks its sha256 against
 Or, on Windows (amd64):
 
 ```powershell
-curl.exe -fLO https://github.com/jonhadfield/git-crux/releases/latest/download/git-crux_windows_amd64.zip
-Expand-Archive -Force git-crux_windows_amd64.zip -DestinationPath $env:LOCALAPPDATA\git-crux
+irm https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.ps1 | iex
 ```
 
-Put `%LOCALAPPDATA%\git-crux` on your `PATH` (or copy `git-crux.exe` somewhere
-already on it).
+That downloads the release zip, checks its sha256 against `checksums.txt`, and
+installs `git-crux.exe` to `%LOCALAPPDATA%\git-crux` (override with `$env:PREFIX`).
+Pin a release with `$env:GIT_CRUX_VERSION='1.5.5'`. Add that directory to your
+`PATH` if `git crux` is not found.
 
 Or with Go 1.22 or later:
 
