@@ -151,3 +151,39 @@ func TestInstallHookIntoBacksUpThirdPartyHook(t *testing.T) {
 		t.Fatal("sanity: hookShim must mention git-crux")
 	}
 }
+
+func TestInstallHookIntoRefusesWhenLocalExists(t *testing.T) {
+	dir := t.TempDir()
+	hookPath := filepath.Join(dir, "prepare-commit-msg")
+	thirdParty := "#!/bin/sh\necho newer-third-party\n"
+	existingLocal := "#!/bin/sh\necho older-preserved\n"
+	if err := os.WriteFile(hookPath, []byte(thirdParty), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hookPath+".local", []byte(existingLocal), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err := installHookInto(dir)
+	if err == nil {
+		t.Fatal("expected error when prepare-commit-msg.local already exists")
+	}
+	if !strings.Contains(err.Error(), hookPath+".local") {
+		t.Fatalf("error should name the existing .local path, got %v", err)
+	}
+
+	got, err := os.ReadFile(hookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != thirdParty {
+		t.Fatalf("third-party hook must be left in place, got %q", got)
+	}
+	backup, err := os.ReadFile(hookPath + ".local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(backup) != existingLocal {
+		t.Fatalf(".local must be left untouched, got %q", backup)
+	}
+}

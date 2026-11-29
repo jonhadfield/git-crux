@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"os"
+	"io"
 	"sync"
 	"time"
 )
@@ -11,11 +11,11 @@ import (
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
 // spinner animates a one-line status indicator on the controlling terminal while
-// a slow operation (the model call) runs. It writes to /dev/tty — never stdout —
+// a slow operation (the model call) runs. It writes to the tty — never stdout —
 // so it never corrupts -dry-run JSON, the hook's message file, or piped output,
 // and it clears its line when stopped.
 type spinner struct {
-	tty  *os.File
+	tty  io.WriteCloser
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
@@ -35,7 +35,7 @@ func startSpinner(label string, limit time.Duration) *spinner {
 	if !isInteractive() {
 		return nil
 	}
-	tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
+	tty, err := openTTY()
 	if err != nil {
 		return nil
 	}

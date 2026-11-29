@@ -14,7 +14,7 @@ func isInteractive() bool {
 	if os.Getenv("CI") != "" {
 		return false
 	}
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := openTTY()
 	if err != nil {
 		return false
 	}
@@ -44,7 +44,7 @@ func parseFallbackChoice(s string) fallbackChoice {
 // own message or abort. Returns the message, or "" to abort. Non-tty falls
 // through as abort so callers can surface the original error.
 func promptOwnMessage(reason error) string {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := openTTY()
 	if err != nil {
 		return ""
 	}
@@ -67,7 +67,7 @@ func promptOwnMessage(reason error) string {
 // an AI failure. Returns true to continue, false to abort. Non-tty continues
 // (fail open) so scripts are never blocked.
 func promptContinueOrAbort(reason error) bool {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := openTTY()
 	if err != nil {
 		return true
 	}
@@ -83,9 +83,10 @@ func promptContinueOrAbort(reason error) bool {
 
 // confirmGenerated shows a freshly generated commit message and lets the user
 // accept it, replace it with their own line, or cancel. Returns the chosen
-// message, or "" to abort the commit. Reads from /dev/tty like promptUser.
+// message, or "" to abort the commit. Reads from the controlling terminal like
+// promptUser.
 func confirmGenerated(message string) string {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := openTTY()
 	if err != nil {
 		return message // can't prompt; use the generated message as-is
 	}
@@ -116,10 +117,11 @@ func confirmGenerated(message string) string {
 }
 
 // promptUser shows the verdict and suggestion and returns the chosen message.
-// It reads from /dev/tty directly because git hooks do not connect stdin to the
-// terminal. On any read error it falls back to the original message.
+// It reads from the controlling terminal directly because git hooks do not
+// connect stdin to the terminal. On any read error it falls back to the
+// original message.
 func promptUser(original string, v *verdict) string {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	tty, err := openTTY()
 	if err != nil {
 		return original
 	}

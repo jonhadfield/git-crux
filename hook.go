@@ -99,6 +99,12 @@ func installHookInto(hooksDir string) (hookPath string, fresh bool, err error) {
 		}
 		if !strings.Contains(current, "git-crux") {
 			backup := hookPath + ".local"
+			if _, e := os.Stat(backup); e == nil {
+				return "", false, fmt.Errorf(
+					"refusing to overwrite %s; move or remove it, then re-run init so the existing hook at %s can be preserved",
+					backup, hookPath,
+				)
+			}
 			if e := os.Rename(hookPath, backup); e != nil {
 				return "", false, fmt.Errorf("backing up existing hook: %w", e)
 			}
