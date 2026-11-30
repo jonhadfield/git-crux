@@ -9,15 +9,35 @@ import (
 	"strings"
 )
 
-// hookShim is written to .git/hooks/prepare-commit-msg. It chains to any
-// pre-existing hook (preserved as prepare-commit-msg.local) so git-crux does not
-// clobber other tools, then hands control to the binary.
-const hookShim = `#!/bin/sh
+// renderHookShim builds the prepare-commit-msg shim that chains to any
+// pre-existing hook (preserved as prepare-commit-msg.local) and then invokes
+// git-crux by absolute path so the hook still works when PATH is thin (common
+// after a Windows install into %LOCALAPPDATA%\git-crux).
+func renderHookShim(exe string) string {
+	return fmt.Sprintf(`#!/bin/sh
 # Installed by git-crux. Do not edit; re-run "git crux init" to refresh.
 local_hook="$(dirname "$0")/prepare-commit-msg.local"
 [ -x "$local_hook" ] && "$local_hook" "$@"
-exec git-crux hook prepare-commit-msg "$@"
-`
+exec %s hook prepare-commit-msg "$@"
+`, shellQuote(filepath.ToSlash(exe)))
+}
+
+// shellQuote wraps s in single quotes for POSIX sh, escaping any embedded quotes.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// currentHookShim returns the shim for this running binary.
+func currentHookShim() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("resolving git-crux path: %w", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return renderHookShim(exe), nil
+}
 
 // runInit installs the prepare-commit-msg hook. By default it installs into the
 // current repository; with --global it installs once for every repo via
@@ -87,6 +107,10 @@ func initGlobal() error {
 // is false when the current git-crux shim is already up to date (nothing was
 // rewritten). A stale git-crux shim is replaced in place without creating .local.
 func installHookInto(hooksDir string) (hookPath string, fresh bool, err error) {
+	shim, err := currentHookShim()
+	if err != nil {
+		return "", false, err
+	}
 	if err = os.MkdirAll(hooksDir, 0o755); err != nil {
 		return "", false, err
 	}
@@ -94,7 +118,7 @@ func installHookInto(hooksDir string) (hookPath string, fresh bool, err error) {
 
 	if data, e := os.ReadFile(hookPath); e == nil {
 		current := string(data)
-		if current == hookShim {
+		if current == shim {
 			return hookPath, false, nil
 		}
 		if !strings.Contains(current, "git-crux") {
@@ -113,7 +137,7 @@ func installHookInto(hooksDir string) (hookPath string, fresh bool, err error) {
 		}
 	}
 
-	if err = os.WriteFile(hookPath, []byte(hookShim), 0o755); err != nil {
+	if err = os.WriteFile(hookPath, []byte(shim), 0o755); err != nil {
 		return "", false, err
 	}
 	return hookPath, true, nil

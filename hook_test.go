@@ -8,6 +8,42 @@ import (
 	"testing"
 )
 
+func mustHookShim(t *testing.T) string {
+	t.Helper()
+	shim, err := currentHookShim()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shim
+}
+
+func TestShellQuote(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{`/usr/local/bin/git-crux`, `'/usr/local/bin/git-crux'`},
+		{`C:/Users/me/git-crux.exe`, `'C:/Users/me/git-crux.exe'`},
+		{`/tmp/it's me`, `'/tmp/it'\''s me'`},
+	} {
+		if got := shellQuote(tc.in); got != tc.want {
+			t.Errorf("shellQuote(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestRenderHookShimUsesAbsoluteExec(t *testing.T) {
+	shim := renderHookShim(`/opt/git-crux`)
+	if strings.Contains(shim, "exec git-crux ") {
+		t.Fatal("shim must not rely on PATH for git-crux")
+	}
+	if !strings.Contains(shim, "exec '/opt/git-crux' hook prepare-commit-msg") {
+		t.Fatalf("shim missing absolute exec, got:\n%s", shim)
+	}
+	if !strings.Contains(shim, "Installed by git-crux") {
+		t.Fatal("shim must keep the install marker for refresh detection")
+	}
+}
+
 func TestInstallHookIntoRefreshesStaleShim(t *testing.T) {
 	dir := t.TempDir()
 	hookPath := filepath.Join(dir, "prepare-commit-msg")
@@ -16,6 +52,7 @@ func TestInstallHookIntoRefreshesStaleShim(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	want := mustHookShim(t)
 	path, fresh, err := installHookInto(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -30,8 +67,8 @@ func TestInstallHookIntoRefreshesStaleShim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != hookShim {
-		t.Fatalf("hook not refreshed:\ngot:\n%s\nwant:\n%s", got, hookShim)
+	if string(got) != want {
+		t.Fatalf("hook not refreshed:\ngot:\n%s\nwant:\n%s", got, want)
 	}
 	if _, err := os.Stat(hookPath + ".local"); err == nil {
 		t.Fatal("refreshing a git-crux shim must not create prepare-commit-msg.local")
@@ -41,7 +78,8 @@ func TestInstallHookIntoRefreshesStaleShim(t *testing.T) {
 func TestInstallHookIntoKeepsCurrentShim(t *testing.T) {
 	dir := t.TempDir()
 	hookPath := filepath.Join(dir, "prepare-commit-msg")
-	if err := os.WriteFile(hookPath, []byte(hookShim), 0o755); err != nil {
+	want := mustHookShim(t)
+	if err := os.WriteFile(hookPath, []byte(want), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,8 +94,36 @@ func TestInstallHookIntoKeepsCurrentShim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != hookShim {
+	if string(got) != want {
 		t.Fatalf("current shim was rewritten unexpectedly")
+	}
+}
+
+func TestInstallHookIntoRefreshesMovedBinary(t *testing.T) {
+	dir := t.TempDir()
+	hookPath := filepath.Join(dir, "prepare-commit-msg")
+	old := renderHookShim("/old/path/git-crux")
+	if err := os.WriteFile(hookPath, []byte(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	want := mustHookShim(t)
+	_, fresh, err := installHookInto(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fresh {
+		t.Fatal("expected fresh=true when the embedded binary path is stale")
+	}
+	got, err := os.ReadFile(hookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("shim not updated to current binary:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+	if _, err := os.Stat(hookPath + ".local"); err == nil {
+		t.Fatal("refreshing a path-stale git-crux shim must not create .local")
 	}
 }
 
@@ -126,6 +192,7 @@ func TestInstallHookIntoBacksUpThirdPartyHook(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	want := mustHookShim(t)
 	_, fresh, err := installHookInto(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +204,7 @@ func TestInstallHookIntoBacksUpThirdPartyHook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != hookShim {
+	if string(got) != want {
 		t.Fatalf("shim not installed, got %q", got)
 	}
 	backup, err := os.ReadFile(hookPath + ".local")
@@ -146,9 +213,6 @@ func TestInstallHookIntoBacksUpThirdPartyHook(t *testing.T) {
 	}
 	if string(backup) != thirdParty {
 		t.Fatalf("backup = %q, want original third-party hook", backup)
-	}
-	if !strings.Contains(hookShim, "git-crux") {
-		t.Fatal("sanity: hookShim must mention git-crux")
 	}
 }
 
