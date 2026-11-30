@@ -198,6 +198,11 @@ func runHook(ctx context.Context, args []string) error {
 		return nil // nothing to work with; fail open
 	}
 	style := commitStyle("") // hook has no flags; honor GIT_CRUX_STYLE or the default
+	pinnedType = commitType("")
+	defer func() { pinnedType = "" }()
+	if pinnedType != "" && style == stylePlain {
+		pinnedType = ""
+	}
 
 	// Empty message on a plain `git commit` (source is empty — no -m, no
 	// template): generate a message and drop it into the editor buffer. The

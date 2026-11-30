@@ -67,7 +67,7 @@ curl -fsSL https://github.com/jonhadfield/git-crux/releases/latest/download/inst
 
 That downloads the matching release tarball, checks its sha256 against
 `checksums.txt`, and installs `git-crux` to `/usr/local/bin` (override with
-`PREFIX=...`). Pin a release with `GIT_CRUX_VERSION=1.5.5`. For tip-of-tree,
+`PREFIX=...`). Pin a release with `GIT_CRUX_VERSION=1.5.7`. For tip-of-tree,
 swap the URL for
 `https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.sh`.
 
@@ -79,7 +79,7 @@ irm https://github.com/jonhadfield/git-crux/releases/latest/download/install.ps1
 
 That downloads the release zip, checks its sha256 against `checksums.txt`, and
 installs `git-crux.exe` to `%LOCALAPPDATA%\git-crux` (override with `$env:PREFIX`).
-Pin a release with `$env:GIT_CRUX_VERSION='1.5.5'`. Add that directory to your
+Pin a release with `$env:GIT_CRUX_VERSION='1.5.7'`. Add that directory to your
 `PATH` if `git crux` is not found. For tip-of-tree, use
 `https://raw.githubusercontent.com/jonhadfield/git-crux/main/install.ps1`.
 
@@ -174,6 +174,7 @@ transcript exceeded the model's context size”.
 | `GIT_CRUX_API_KEY`   | _(falls back to `OPENAI_API_KEY`)_ | Bearer token for hosted APIs; ignored by local servers.|
 | `GIT_CRUX_SKIP`      | _(unset)_                    | Set to any value to disable evaluation.   |
 | `GIT_CRUX_STYLE`     | `conventional`               | Message style: `conventional` (Conventional Commits) or `plain` (imperative subject). |
+| `GIT_CRUX_TYPE`      | _(unset)_                    | Pin Conventional Commits type (`feat`, `fix`, …); ignored with plain style. |
 | `GIT_CRUX_CONTEXT`   | _(detected, else from model)_ | Model context window in tokens; sizes the diff sent for review. Rarely needed — see Context detection. |
 | `GIT_CRUX_MAX_DIFF`  | _(auto from context)_        | Hard cap on diff bytes sent; overrides the context-derived budget. |
 | `GIT_CRUX_TIMEOUT`   | `90`                         | Seconds to wait for each model reply. Raise it for a large local model that answers slowly; a timeout is not retried. |
@@ -302,6 +303,7 @@ even with a proxy set.
 | `-m`        | —                  | Commit message. Omit to have git-crux generate one. |
 | `-model`    | _(resolved at runtime)_ | Model to use. Defaults to `GIT_CRUX_MODEL`, else the active server profile (`system` for Apple fm, `gpt-4o-mini` for OpenAI, `microsoft/phi-4` other local). |
 | `-style`    | `conventional`     | Message style: `conventional` or `plain` (overrides `GIT_CRUX_STYLE`). |
+| `-type`     | _(unset)_          | Pin Conventional Commits type: `feat`, `fix`, … (overrides `GIT_CRUX_TYPE`). |
 | `-no-ai`    | `false`            | Skip evaluation, commit as-is.                |
 | `-dry-run`  | `false`            | Print the verdict JSON and exit.              |
 
@@ -323,8 +325,15 @@ git crux -m "fix login" -style plain        # one-off
 export GIT_CRUX_STYLE=plain                 # for the session / in your shell rc
 ```
 
-Type selection is left to the model from the diff; there's no flag to pin a type
-(write the prefix yourself with `-m` if you want to override it).
+Pin the type when you already know it:
+
+```sh
+git crux -m "login validation" -type fix
+export GIT_CRUX_TYPE=feat                 # for the session / in your shell rc
+```
+
+Suggestions then begin with that prefix (`fix:` / `feat!:` when breaking). With
+`-style plain`, `-type` is ignored.
 
 ## Behaviour & guardrails
 

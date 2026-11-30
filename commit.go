@@ -17,6 +17,7 @@ func runCommit(ctx context.Context, args []string) error {
 	msg := fs.String("m", "", "commit message (omit to have git-crux generate one)")
 	model := fs.String("model", "", "model to use")
 	styleFlag := fs.String("style", "", "message style: conventional|plain (default conventional)")
+	typeFlag := fs.String("type", "", "pin Conventional Commits type: feat|fix|… (overrides GIT_CRUX_TYPE)")
 	noAI := fs.Bool("no-ai", false, "skip AI evaluation, commit as-is")
 	dryRun := fs.Bool("dry-run", false, "print the verdict as JSON and exit without committing")
 	if err := fs.Parse(args); err != nil {
@@ -29,6 +30,12 @@ func runCommit(ctx context.Context, args []string) error {
 		resolvedModel = modelName()
 	}
 	style := commitStyle(*styleFlag)
+	pinnedType = commitType(*typeFlag)
+	defer func() { pinnedType = "" }()
+	if pinnedType != "" && style == stylePlain {
+		fmt.Fprintln(os.Stderr, "git-crux: -type is ignored with -style plain")
+		pinnedType = ""
+	}
 
 	diff, err := stagedDiff()
 	if err != nil {

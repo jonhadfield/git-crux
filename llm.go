@@ -333,6 +333,32 @@ func commitStyle(flag string) string {
 	}
 }
 
+// pinnedType is the -type / GIT_CRUX_TYPE override for Conventional Commits.
+// Empty means the model chooses the type from the diff. Set by runCommit /
+// runHook for the duration of one invocation.
+var pinnedType string
+
+// commitType resolves a pinned Conventional Commits type from -type or
+// GIT_CRUX_TYPE. Returns "" when unset or unrecognised. Trailing ":" / "!" are
+// stripped so feat, feat:, and feat! all work.
+func commitType(flag string) string {
+	v := strings.TrimSpace(strings.ToLower(flag))
+	if v == "" {
+		v = strings.TrimSpace(strings.ToLower(os.Getenv("GIT_CRUX_TYPE")))
+	}
+	if v == "" {
+		return ""
+	}
+	v = strings.TrimSuffix(v, ":")
+	v = strings.TrimSuffix(v, "!")
+	if !slices.Contains(conventionalTypes, v) {
+		fmt.Fprintf(os.Stderr, "git-crux: unknown type %q; ignoring (want one of %s)\n",
+			v, strings.Join(conventionalTypes, ", "))
+		return ""
+	}
+	return v
+}
+
 // apiKey is optional; LM Studio ignores it, hosted OpenAI requires it. We fall
 // back to the conventional OPENAI_API_KEY so pointing git-crux at OpenAI needs
 // only a base URL and model, not a duplicated key.
@@ -414,7 +440,50 @@ func evaluate(ctx context.Context, message, diff, model, style string) (*verdict
 	clampEmptyMessage(message, v)
 	clampPlaceholderMessage(message, v)
 	clampParrotedReason(message, diff, v)
+	clampPinnedType(style, pinnedType, v)
 	return v, nil
+}
+
+// clampPinnedType forces a non-empty suggestion to begin with the pinned
+// Conventional Commits type when the user asked for one.
+func clampPinnedType(style, pinned string, v *verdict) {
+	if v == nil || pinned == "" || style == stylePlain {
+		return
+	}
+	if strings.TrimSpace(v.Suggestion) == "" {
+		return
+	}
+	v.Suggestion = forceTypePrefix(pinned, v.Suggestion)
+}
+
+// forceTypePrefix rewrites the subject line to start with pinned: (or pinned!:
+// when the existing subject already marked a breaking change).
+func forceTypePrefix(pinned, suggestion string) string {
+	lines := strings.SplitN(suggestion, "\n", 2)
+	subject := strings.TrimSpace(lines[0])
+	breaking := false
+	if i := strings.Index(subject, ":"); i > 0 {
+		head := subject[:i]
+		if strings.HasSuffix(head, "!") {
+			head = strings.TrimSuffix(head, "!")
+			breaking = true
+		}
+		if typeName, _, scoped := strings.Cut(head, "("); scoped {
+			head = typeName
+		}
+		if slices.Contains(conventionalTypes, head) {
+			subject = strings.TrimSpace(subject[i+1:])
+		}
+	}
+	prefix := pinned + ":"
+	if breaking {
+		prefix = pinned + "!:"
+	}
+	rewritten := prefix + " " + subject
+	if len(lines) == 1 {
+		return rewritten
+	}
+	return rewritten + "\n" + lines[1]
 }
 
 // clampEmptyMessage is a backstop: an empty developer message has nothing to
@@ -1026,8 +1095,17 @@ func parseVerdict(content string) (*verdict, error) {
 // style-specific format rules and examples, so prompt tuning of the common
 // parts happens in one place.
 func systemPrompt(style string) string {
+	var base string
 	if style == styleConventional {
-		return promptHead + promptFormatConventional + promptAbsolute + examplesConventional
+		base = promptHead + promptFormatConventional + promptAbsolute + examplesConventional
+		if pinnedType != "" {
+			base += fmt.Sprintf(`
+
+Pinned type override:
+The user pinned Conventional Commits type %q. Every suggestion MUST begin with "%s:" (or "%s!:" when the diff is a breaking API rename/removal/signature change). Do not choose a different type. If the developer's message uses a different type prefix, do not call it "accurate" — choose "wrong" (or "vague" when the wording is also generic) and suggest with the pinned type.
+`, pinnedType, pinnedType, pinnedType)
+		}
+		return base
 	}
 	return promptHead + promptFormatPlain + promptAbsolute + examplesPlain
 }

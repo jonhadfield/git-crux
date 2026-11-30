@@ -440,9 +440,91 @@ func TestCommitStyle(t *testing.T) {
 	})
 }
 
+func TestCommitType(t *testing.T) {
+	t.Run("flag wins over env", func(t *testing.T) {
+		t.Setenv("GIT_CRUX_TYPE", "fix")
+		if got := commitType("feat"); got != "feat" {
+			t.Errorf("flag override = %q, want feat", got)
+		}
+	})
+	t.Run("env when no flag", func(t *testing.T) {
+		t.Setenv("GIT_CRUX_TYPE", "chore")
+		if got := commitType(""); got != "chore" {
+			t.Errorf("env value = %q, want chore", got)
+		}
+	})
+	t.Run("strips suffix punctuation", func(t *testing.T) {
+		t.Setenv("GIT_CRUX_TYPE", "")
+		if got := commitType("feat:"); got != "feat" {
+			t.Errorf("feat: = %q, want feat", got)
+		}
+		if got := commitType("fix!"); got != "fix" {
+			t.Errorf("fix! = %q, want fix", got)
+		}
+	})
+	t.Run("unknown ignored", func(t *testing.T) {
+		t.Setenv("GIT_CRUX_TYPE", "")
+		if got := commitType("banana"); got != "" {
+			t.Errorf("unknown = %q, want empty", got)
+		}
+	})
+	t.Run("empty default", func(t *testing.T) {
+		t.Setenv("GIT_CRUX_TYPE", "")
+		if got := commitType(""); got != "" {
+			t.Errorf("default = %q, want empty", got)
+		}
+	})
+}
+
+func TestForceTypePrefix(t *testing.T) {
+	if got := forceTypePrefix("feat", "Add a logger"); got != "feat: Add a logger" {
+		t.Errorf("plain subject = %q", got)
+	}
+	if got := forceTypePrefix("fix", "chore: correct off-by-one"); got != "fix: correct off-by-one" {
+		t.Errorf("replace type = %q", got)
+	}
+	if got := forceTypePrefix("feat", "chore!: rename Foo to Bar"); got != "feat!: rename Foo to Bar" {
+		t.Errorf("preserve breaking = %q", got)
+	}
+	if got := forceTypePrefix("docs", "feat(api): update README\n\n- Note the flag"); got != "docs: update README\n\n- Note the flag" {
+		t.Errorf("scoped + body = %q", got)
+	}
+}
+
+func TestClampPinnedType(t *testing.T) {
+	v := &verdict{Verdict: "vague", Suggestion: "chore: add Metrics"}
+	clampPinnedType(styleConventional, "feat", v)
+	if v.Suggestion != "feat: add Metrics" {
+		t.Errorf("suggestion = %q, want feat prefix", v.Suggestion)
+	}
+	plain := &verdict{Verdict: "vague", Suggestion: "Add a logger"}
+	clampPinnedType(stylePlain, "feat", plain)
+	if plain.Suggestion != "Add a logger" {
+		t.Errorf("plain style must ignore pin, got %q", plain.Suggestion)
+	}
+	accurate := &verdict{Verdict: "accurate", Suggestion: ""}
+	clampPinnedType(styleConventional, "feat", accurate)
+	if accurate.Suggestion != "" {
+		t.Errorf("accurate empty suggestion must stay empty, got %q", accurate.Suggestion)
+	}
+}
+
 // TestSystemPromptStyle confirms each style injects its own format rules: the
 // conventional prompt names the standard and the type vocabulary; the plain one
 // does neither.
+func TestSystemPromptPinnedType(t *testing.T) {
+	pinnedType = "feat"
+	t.Cleanup(func() { pinnedType = "" })
+	got := systemPrompt(styleConventional)
+	if !strings.Contains(got, `Pinned type override`) || !strings.Contains(got, `"feat"`) {
+		t.Fatalf("conventional prompt missing pinned type override:\n%s", got)
+	}
+	plain := systemPrompt(stylePlain)
+	if strings.Contains(plain, "Pinned type override") {
+		t.Fatal("plain prompt must not include pinned type override")
+	}
+}
+
 func TestSystemPromptStyle(t *testing.T) {
 	conv := systemPrompt(styleConventional)
 	if !strings.Contains(conv, "Conventional Commits") {

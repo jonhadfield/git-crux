@@ -14,7 +14,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
+          # Stdlib-only module: no go.sum, so dependency caching only warns.
+          cache: false
 
       - name: Check formatting
         run: |

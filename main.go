@@ -73,12 +73,14 @@ Commit flags:
   -m string      Commit message. Omit to have git-crux generate one.
   -model string  Model to use (default: from GIT_CRUX_MODEL, Apple fm's ` + "`" + fmModel + "`" + ` when available, else "` + defaultModel + `").
   -style string  Message style: conventional|plain (default "` + defaultStyle + `").
+  -type string   Pin Conventional Commits type: feat|fix|perf|… (overrides GIT_CRUX_TYPE).
   -no-ai         Skip evaluation and commit as-is.
   -dry-run       Print the verdict as JSON and exit without committing.
 
 Environment:
   GIT_CRUX_SKIP=1        Disable evaluation for a single command or in the hook.
   GIT_CRUX_STYLE=plain   Use the plain imperative style instead of Conventional Commits.
+  GIT_CRUX_TYPE=feat      Pin the Conventional Commits type for suggestions.
   GIT_CRUX_TIMEOUT=300   Seconds to wait for each model reply (default 90). Raise it
                          for a large local model that answers slowly.
   GIT_CRUX_BASE_URL      OpenAI-compatible server. Unset: Apple fm when available,
